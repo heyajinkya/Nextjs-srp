@@ -96,7 +96,7 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
   return (
     <Card className="w-full">
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-2xl font-bold">Add New Project</CardTitle>
+        <CardTitle className="text-2xl font-bold">Add New Project/Assignment/DICOE</CardTitle>
         <div className="flex gap-2">
           <Button
             type="button"
