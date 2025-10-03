@@ -390,6 +390,12 @@ export default function Home() {
                 View All Projects
               </Button>
             </Link>
+            <Link href="/tot">
+              <Button variant="outline" className="flex items-center gap-2 bg-transparent">
+                <FolderOpen size={16} />
+                Tot
+              </Button>
+            </Link>
           </div>
         </div>
 
