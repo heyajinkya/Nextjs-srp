@@ -51,3 +51,23 @@ export interface MotorProcessData {
   motorStatusDate: string
   motorStatusText: string
 }
+
+
+
+export type UserRole = "admin" | "viewer"
+
+export interface User {
+  id: string
+  email: string
+  password: string
+  role: UserRole
+  createdAt: string
+}
+
+export interface AuthContextType {
+  user: User | null
+  isAuthenticated: boolean
+  login: (email: string, password: string) => Promise<void>
+  signup: (email: string, password: string, role: UserRole) => Promise<void>
+  logout: () => void
+}

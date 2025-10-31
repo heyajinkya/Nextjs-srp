@@ -2,8 +2,8 @@
 
 import type React from "react"
 import { useState, useEffect } from "react"
-import { useSearchParams } from "next/navigation"
-import { FileSpreadsheet, Settings, FolderOpen } from "lucide-react"
+import { useSearchParams, useRouter } from "next/navigation"
+import { FileSpreadsheet, Settings, FolderOpen, LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ProjectForm } from "@/components/project-form"
 import { MotorProcessForm } from "@/components/motor-process-form"
@@ -11,12 +11,14 @@ import { ProjectList } from "@/components/project-list"
 import type { ProjectFormData, MotorProcessData, Project, PropertyPair } from "@/types"
 import { exportCombinedToExcel } from "@/lib/excel-export"
 import { useLocalStorage } from "@/hooks/use-local-storage"
+import { useAuth } from "../hooks/user-auth"
 import Link from "next/link"
 
 export default function Home() {
+  const router = useRouter()
   const searchParams = useSearchParams()
+  const { user, logout, isLoading } = useAuth()
 
-  // Project form state
   const [formData, setFormData] = useState<ProjectFormData>({
     name: "",
     code: "",
@@ -31,11 +33,7 @@ export default function Home() {
 
   const [photo, setPhoto] = useState<File | null>(null)
   const [projects, setProjects] = useLocalStorage<Project[]>("srp-projects", [])
-
-  // Motor process panel toggle
   const [showMotorProcess, setShowMotorProcess] = useState(false)
-
-  // Motor process state
   const [motorData, setMotorData] = useState<MotorProcessData>({
     projectName: "",
     motorName: "",
@@ -76,6 +74,12 @@ export default function Home() {
   const [originalProjectName, setOriginalProjectName] = useState<string>("")
 
   useEffect(() => {
+    if (!isLoading && !user) {
+      router.push("/auth")
+    }
+  }, [user, isLoading, router])
+
+  useEffect(() => {
     const loadProjectParam = searchParams.get("loadProject")
     if (loadProjectParam) {
       try {
@@ -87,6 +91,21 @@ export default function Home() {
       }
     }
   }, [searchParams])
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-background to-blue-50">
+        <div className="text-center">
+          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+          <p className="mt-4 text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return null
+  }
 
   const handleProjectLoad = (project: Project) => {
     setCurrentProjectId(project._id)
@@ -247,7 +266,6 @@ export default function Home() {
       const isEditingExisting = currentProjectId && formData.name === originalProjectName
 
       if (isEditingExisting) {
-        // Update existing project
         const updatedProjects = projects.map((project) =>
           project._id === currentProjectId
             ? {
@@ -268,7 +286,6 @@ export default function Home() {
         setProjects(updatedProjects)
         alert("Project updated successfully!")
       } else {
-        // Create new project (either no project was loaded or name was changed)
         const newProject: Project = {
           _id: Date.now().toString(),
           name: formData.name,
@@ -290,8 +307,6 @@ export default function Home() {
         setCurrentProjectId(newProject._id)
         setOriginalProjectName(newProject.name)
       }
-
-      // Don't reset form after save to allow continued editing
     } catch (err) {
       console.error(err)
       alert("Error saving project")
@@ -358,8 +373,6 @@ export default function Home() {
       } else {
         alert("Motor process details saved! Add a project name to link this data.")
       }
-
-      console.log("Motor data:", motorData)
     } catch (err) {
       console.error(err)
       alert("Error saving motor process details")
@@ -374,30 +387,46 @@ export default function Home() {
     exportCombinedToExcel(formData, motorData)
   }
 
+  const handleLogout = () => {
+    logout()
+    router.push("/auth")
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-background to-blue-50 dark:from-background dark:via-background dark:to-background">
       <div className="container mx-auto px-4 py-8 max-w-6xl">
-        {/* Header */}
-        <div className="text-center mb-10">
-          <h1 className="text-4xl font-bold text-foreground mb-4">SRP Tracker System</h1>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Comprehensive project management and motor process tracking system with Excel export capabilities
-          </p>
-          <div className="mt-6">
-            <Link href="/projects">
-              <Button variant="outline" className="flex items-center gap-2 bg-transparent">
-                <FolderOpen size={16} />
-                View All Projects
-              </Button>
-            </Link>
-            <Link href="/tot">
-              <Button variant="outline" className="flex items-center gap-2 bg-transparent">
-                <FolderOpen size={16} />
-                Tot
-              </Button>
-            </Link>
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-4xl font-bold text-foreground mb-2">SRP Tracker System</h1>
+            <p className="text-lg text-muted-foreground">
+              Comprehensive project management and motor process tracking system
+            </p>
+          </div>
+          <div className="flex flex-col items-end gap-2">
+            <div className="text-sm">
+              <p className="text-muted-foreground">Logged in as:</p>
+              <p className="font-semibold text-foreground">{user.email}</p>
+              <p className="text-xs text-primary uppercase font-semibold">{user.role}</p>
+            </div>
+            <Button
+              onClick={handleLogout}
+              variant="outline"
+              size="sm"
+              className="flex items-center gap-2 bg-transparent"
+            >
+              <LogOut size={16} />
+              Logout
+            </Button>
           </div>
         </div>
+
+        {user.role === "viewer" && (
+          <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+            <p className="text-sm text-amber-700 dark:text-amber-300">
+              <strong>Viewer Mode:</strong> You can view and export projects, but cannot create or modify data.
+            </p>
+          </div>
+        )}
 
         {currentProjectId && (
           <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
@@ -409,55 +438,85 @@ export default function Home() {
         )}
 
         {/* Project Form */}
-        <ProjectForm
-          formData={formData}
-          photo={photo}
-          projects={projects}
-          onFormChange={handleProjectChange}
-          onArrayChange={handleProjectArrayChange}
-          onAddArrayItem={addProjectArrayItem}
-          onRemoveArrayItem={removeProjectArrayItem}
-          onFileChange={handleFileChange}
-          onSubmit={handleSubmit}
-          onProjectLoad={handleProjectLoad}
-          onFormReset={handleFormReset}
-        />
+        {user.role !== "viewer" && (
+          <>
+            <ProjectForm
+              formData={formData}
+              photo={photo}
+              projects={projects}
+              onFormChange={handleProjectChange}
+              onArrayChange={handleProjectArrayChange}
+              onAddArrayItem={addProjectArrayItem}
+              onRemoveArrayItem={removeProjectArrayItem}
+              onFileChange={handleFileChange}
+              onSubmit={handleSubmit}
+              onProjectLoad={handleProjectLoad}
+              onFormReset={handleFormReset}
+              isViewerMode={user.role === "viewer"}
+            />
 
-        {/* Motor Process Toggle and Combined Export */}
-        <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
-          <Button
-            onClick={() => setShowMotorProcess(!showMotorProcess)}
-            className="flex items-center justify-center gap-3 px-8 py-4"
-            size="lg"
-          >
-            <Settings size={20} />
-            {showMotorProcess ? "Hide" : "Show"} Motor Process Details
-          </Button>
+            {/* Motor Process Toggle and Combined Export */}
+            <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
+              <Button
+                onClick={() => setShowMotorProcess(!showMotorProcess)}
+                className="flex items-center justify-center gap-3 px-8 py-4"
+                size="lg"
+              >
+                <Settings size={20} />
+                {showMotorProcess ? "Hide" : "Show"} Motor Process Details
+              </Button>
 
-          <Button
-            onClick={handleCombinedExport}
-            className="flex items-center justify-center gap-3 px-8 py-4 bg-purple-600 hover:bg-purple-700"
-            size="lg"
-          >
-            <FileSpreadsheet size={20} />
-            Export Combined Data
-          </Button>
-        </div>
+              <Button
+                onClick={handleCombinedExport}
+                className="flex items-center justify-center gap-3 px-8 py-4 bg-purple-600 hover:bg-purple-700"
+                size="lg"
+              >
+                <FileSpreadsheet size={20} />
+                Export Combined Data
+              </Button>
+            </div>
 
-        {/* Motor Process Form */}
-        {showMotorProcess && (
-          <MotorProcessForm
-            motorData={motorData}
-            onMotorChange={handleMotorChange}
-            onMotorArrayChange={handleMotorArrayChange}
-            onAddMotorArrayItem={addMotorArrayItem}
-            onRemoveMotorArrayItem={removeMotorArrayItem}
-            onMotorSubmit={handleMotorSubmit}
-          />
+            {/* Motor Process Form */}
+            {showMotorProcess && (
+              <MotorProcessForm
+                motorData={motorData}
+                onMotorChange={handleMotorChange}
+                onMotorArrayChange={handleMotorArrayChange}
+                onAddMotorArrayItem={addMotorArrayItem}
+                onRemoveMotorArrayItem={removeMotorArrayItem}
+                onMotorSubmit={handleMotorSubmit}
+                isViewerMode={user.role === "viewer"}
+              />
+            )}
+          </>
+        )}
+
+        {user.role === "viewer" && (
+          <div className="mt-8 p-6 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg text-center">
+            <p className="text-sm text-blue-700 dark:text-blue-300">
+              Go to <strong>View All Projects</strong> to see existing projects and export data.
+            </p>
+          </div>
         )}
 
         {/* Project List */}
-        <ProjectList projects={projects} onProjectLoad={handleProjectLoad} />
+        <ProjectList projects={projects} onProjectLoad={handleProjectLoad} isViewerMode={user.role === "viewer"} />
+
+        {/* Navigation */}
+        <div className="mt-8 flex justify-center gap-4">
+          <Link href="/projects">
+            <Button variant="outline" className="flex items-center gap-2 bg-transparent">
+              <FolderOpen size={16} />
+              View All Projects
+            </Button>
+          </Link>
+          <Link href="/tot">
+            <Button variant="outline" className="flex items-center gap-2 bg-transparent">
+              <Settings size={16} />
+              View ToT Timeline
+            </Button>
+          </Link>
+        </div>
       </div>
     </div>
   )
