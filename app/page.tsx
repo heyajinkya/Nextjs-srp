@@ -79,35 +79,7 @@ export default function Home() {
     }
   }, [user, isLoading, router])
 
-  useEffect(() => {
-    const loadProjectParam = searchParams.get("loadProject")
-    if (loadProjectParam) {
-      try {
-        const project: Project = JSON.parse(decodeURIComponent(loadProjectParam))
-        handleProjectLoad(project)
-        window.history.replaceState({}, "", "/")
-      } catch (error) {
-        console.error("Error loading project from URL:", error)
-      }
-    }
-  }, [searchParams])
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-background to-blue-50">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-          <p className="mt-4 text-muted-foreground">Loading...</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (!user) {
-    return null
-  }
-
-  const handleProjectLoad = (project: Project) => {
+    const handleProjectLoad = (project: Project) => {
     setCurrentProjectId(project._id)
     setOriginalProjectName(project.name)
 
@@ -168,6 +140,35 @@ export default function Home() {
     const motorDataMessage = project.motorProcessData ? " (including motor process data)" : ""
     alert(`Project "${project.name}" loaded successfully${motorDataMessage}! You can now modify and export the data.`)
   }
+
+  useEffect(() => {
+    const loadProjectParam = searchParams.get("loadProject")
+    if (loadProjectParam) {
+      try {
+        const project: Project = JSON.parse(decodeURIComponent(loadProjectParam))
+        handleProjectLoad(project)
+        window.history.replaceState({}, "", "/")
+      } catch (error) {
+        console.error("Error loading project from URL:", error)
+      }
+    }
+  }, [searchParams])
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-background to-blue-50">
+        <div className="text-center">
+          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+          <p className="mt-4 text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return null
+  }
+
 
   const handleFormReset = () => {
     setCurrentProjectId(null)
